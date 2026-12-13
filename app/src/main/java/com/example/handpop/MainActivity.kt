@@ -40,7 +40,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startCamera() {
-             try {
+        try {
             tracker = HandTracker(this) { tips -> game.tips = tips }
         } catch (e: Throwable) {
             setContentView(android.widget.TextView(this).apply {
@@ -50,7 +50,7 @@ class MainActivity : AppCompatActivity() {
                 setPadding(40, 40, 40, 40)
             })
             return
-                }
+        }
 
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
@@ -59,7 +59,14 @@ class MainActivity : AppCompatActivity() {
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                 .build()
-            analysis.setAnalyzer(cameraExecutor) { image -> tracker?.detect(image) }
+            analysis.setAnalyzer(cameraExecutor) { image ->
+                try {
+                    tracker?.detect(image)
+                } catch (e: Throwable) {
+                    android.util.Log.e("HandPop", "Frame failed", e)
+                    image.close()
+                }
+            }
 
             provider.unbindAll()
             provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, analysis)
