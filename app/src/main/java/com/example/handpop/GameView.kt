@@ -210,12 +210,15 @@ class GameView(context: Context) : View(context), SensorEventListener {
     @Volatile private var needRecenter = true
     private var yaw0 = 0f
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        val s = sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
-            ?: sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-        if (s != null) sm.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
-    }
+     override fun onAttachedToWindow() {
+     super.onAttachedToWindow()
+     isFocusable = true
+     isFocusableInTouchMode = true
+     requestFocus()
+     val s = sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+     ?: sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+     if (s != null) sm.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
+     }
 
     override fun onDetachedFromWindow() {
         sm.unregisterListener(this)
@@ -412,7 +415,7 @@ class GameView(context: Context) : View(context), SensorEventListener {
         lastHandsT = now
         for (i in 0..1) {
             if (i >= hs.size) { sOn[i] = false; continue }
-            val p = hs[i].p
+            val p = if (!swordHeld) { sOn[i] = false; continue }
             var dx = p[27] - p[0]
             var dy = p[28] - p[1]
             var dz = p[29] - p[2]
@@ -876,7 +879,17 @@ class GameView(context: Context) : View(context), SensorEventListener {
         }
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
+        override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val isButton = KeyEvent.isGamepadButton(keyCode) ||
+            keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+        if (isButton && event.repeatCount == 0) {
+            if (lives <= 0) resetGame()
+            else if (!settingsOpen && mode == 1) swordHeld = !swordHeld
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+        }
+      override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 longFired = false
@@ -885,8 +898,10 @@ class GameView(context: Context) : View(context), SensorEventListener {
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPressRun)
                 if (!longFired) {
-                    if (settingsOpen) activate(sel) else if (lives <= 0) resetGame()
                 }
+                 if (settingsOpen) activate(sel)
+                 else if (lives <= 0) resetGame()
+                 else if (mode == 1) swordHeld = !swordHeld
             }
             MotionEvent.ACTION_CANCEL -> removeCallbacks(longPressRun)
         }
