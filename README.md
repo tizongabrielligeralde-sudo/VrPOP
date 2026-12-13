@@ -1,2 +1,0 @@
-# VrPOP
-Apk Build
