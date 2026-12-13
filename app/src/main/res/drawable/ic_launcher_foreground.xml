@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- glow ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#665ADCFF"
+        android:strokeWidth="2.5"
+        android:pathData="M28,54a26,26 0 1,0 52,0a26,26 0 1,0 -52,0z" />
+
+    <!-- orb -->
+    <path
+        android:fillColor="#5ADCFF"
+        android:pathData="M36,54a18,18 0 1,0 36,0a18,18 0 1,0 -36,0z" />
+    <path
+        android:fillColor="#99FFFFFF"
+        android:pathData="M43,48a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
+
+    <!-- sword hilt -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8A5A32"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M46,62L38,70" />
+    <path
+        android:fillColor="#F0BE3C"
+        android:pathData="M33.5,72a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0z" />
+
+    <!-- sword blade -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E6EBF5"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M46,62L75,33" />
+
+    <!-- sword guard -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F0BE3C"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M41,57L51,67" />
+</vector>
