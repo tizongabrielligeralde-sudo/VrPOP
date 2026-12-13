@@ -26,7 +26,7 @@ class GameView(context: Context) : View(context), SensorEventListener {
     private class Orb(val wx: Float, val wy: Float, val wz: Float) { var life = 1f }
     private class Pop(val wx: Float, val wy: Float, val wz: Float) { var age = 0f }
     private class Dummy(val wx: Float, val wy: Float, val wz: Float) {
-        var hp = 3
+        var hp = 2
         var life = 1f
         var hit = 0f
         var cool = 0f
@@ -538,13 +538,12 @@ class GameView(context: Context) : View(context), SensorEventListener {
             spawnTimer = 2.2f - (score * 0.03f).coerceAtMost(1f)
         }
 
-        val lifeSpan = 9f - (score * 0.05f).coerceAtMost(4f)
+        val lifeSpan = 15f
         val it = dummies.iterator()
         while (it.hasNext()) {
             val d = it.next()
             d.life -= dt / lifeSpan
             if (d.life <= 0f) {
-                lives--
                 spawnBits(d.wx, d.wy, d.wz + 0.15f, 8, 0.5f, Color.rgb(150, 150, 150))
                 it.remove()
             }
@@ -567,7 +566,7 @@ class GameView(context: Context) : View(context), SensorEventListener {
                 val speed = swordSpeed(i)
                 val along = v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2]
                 val stab = along > 0.9f && along > 0.7f * speed
-                if (!stab && speed < 1.1f) continue
+                if (!stab && speed < 0.7f) continue
 
                 var hit = false
                 var hx = 0f; var hy = 0f; var hz = 0f
@@ -576,9 +575,9 @@ class GameView(context: Context) : View(context), SensorEventListener {
                     val sx = sBase[i][0] + dir[0] * t
                     val sy = sBase[i][1] + dir[1] * t
                     val sz = sBase[i][2] + dir[2] * t
-                    if (distSeg(sx, sy, sz, dv, 0, dv, 1) < 0.055f ||
-                        distSeg(sx, sy, sz, dv, 3, dv, 4) < 0.035f ||
-                        distSeg(sx, sy, sz, dv, 2, dv, 2) < 0.06f
+                    if (distSeg(sx, sy, sz, dv, 0, dv, 1) < 0.075f ||
+                        distSeg(sx, sy, sz, dv, 3, dv, 4) < 0.05f ||
+                        distSeg(sx, sy, sz, dv, 2, dv, 2) < 0.08f
                     ) {
                         hit = true; hx = sx; hy = sy; hz = sz
                         break
@@ -694,7 +693,7 @@ class GameView(context: Context) : View(context), SensorEventListener {
                 val d = sDir[i]
                 val b = sBase[i]
                 val t = sTip[i]
-                val fast = swordSpeed(i) > 1.1f
+                val fast = swordSpeed(i) > 0.7f
                 val bladeColor = if (fast) Color.rgb(150, 245, 255) else Color.rgb(215, 220, 230)
                 items.add(Item(1, b[0] - d[0] * 0.06f, b[1] - d[1] * 0.06f, b[2] - d[2] * 0.06f,
                     b[0], b[1], b[2], 0.016f, Color.rgb(95, 60, 35), b[2]))
@@ -840,8 +839,10 @@ class GameView(context: Context) : View(context), SensorEventListener {
         proj(0f, 0.30f, hz)
         paint.textSize = h * 0.06f
         c.drawText("Score $score", pt[0], pt[1], paint)
-        paint.textSize = h * 0.045f
-        c.drawText("Lives $lives", pt[0], pt[1] + h * 0.07f, paint)
+        if (mode == 0) {
+            paint.textSize = h * 0.045f
+            c.drawText("Lives $lives", pt[0], pt[1] + h * 0.07f, paint)
+        }
 
         if (menuOpen) {
             drawMenu(c, w, h, hz)
@@ -1006,4 +1007,4 @@ class GameView(context: Context) : View(context), SensorEventListener {
         }
         return true
     }
-}
+} 
