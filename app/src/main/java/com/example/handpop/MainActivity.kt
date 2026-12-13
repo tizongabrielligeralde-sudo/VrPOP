@@ -40,7 +40,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startCamera() {
-        tracker = HandTracker(this) { tips -> game.tips = tips }
+             try {
+            tracker = HandTracker(this) { tips -> game.tips = tips }
+        } catch (e: Throwable) {
+            setContentView(android.widget.TextView(this).apply {
+                text = "Startup error:\n${e.javaClass.simpleName}: ${e.message}"
+                setTextColor(android.graphics.Color.WHITE)
+                textSize = 16f
+                setPadding(40, 40, 40, 40)
+            })
+            return
+                }
 
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
