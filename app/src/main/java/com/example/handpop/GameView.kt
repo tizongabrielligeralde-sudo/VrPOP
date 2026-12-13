@@ -8,6 +8,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.View
@@ -51,7 +52,7 @@ class GameView(context: Context) : View(context), SensorEventListener {
         const val STAR_N = 90
         const val FLOOR_N = 22
         const val BLADE = 0.5f
-        const val MENU_N = 11
+        const val MENU_N = 12
         val DEFAULT_R = floatArrayOf(1f, 0f, 0f, 0f, 0f, -1f, 0f, 1f, 0f)
         val TIPS = intArrayOf(4, 8, 12, 16, 20)
         val BONES = intArrayOf(
@@ -83,6 +84,13 @@ class GameView(context: Context) : View(context), SensorEventListener {
     private var settingsOpen = false
     private var sel = 0
 
+    // title menu
+    private var menuOpen = true
+    private var menuSel = 0
+    private var fromMenu = false
+
+    @Volatile private var swordHeld = false
+
     private fun save() {
         prefs.edit()
             .putInt("mode", mode).putFloat("ipd", ipd).putFloat("zoom", zoom)
@@ -107,12 +115,13 @@ class GameView(context: Context) : View(context), SensorEventListener {
         7 -> "Turn direction: " + if (gyroFlip) "Flipped" else "Normal"
         8 -> "Recenter view"
         9 -> "Reset defaults"
+        10 -> "Main menu"
         else -> "Close"
     }
 
     private fun activate(i: Int) {
         when (i) {
-            0 -> { mode = 1 - mode; resetGame() }
+            0 -> { mode = 1 - mode; swordHeld = false; resetGame() }
             1 -> ipd = step(ipd, 0.005f, 0f, 0.08f)
             2 -> zoom = step(zoom, 0.05f, 0.35f, 0.85f)
             3 -> distort = step(distort, 0.05f, 0f, 0.4f)
@@ -126,7 +135,20 @@ class GameView(context: Context) : View(context), SensorEventListener {
                 gyroOn = true; gyroSens = 1f; gyroFlip = false
                 needRecenter = true
             }
-            else -> settingsOpen = false
+            10 -> {
+                settingsOpen = false
+                fromMenu = false
+                menuOpen = true
+                menuSel = 0
+            }
+            else -> {
+                settingsOpen = false
+                if (fromMenu) {
+                    fromMenu = false
+                    menuOpen = true
+                    menuSel = 0
+                }
+            }
         }
         save()
     }
@@ -210,15 +232,15 @@ class GameView(context: Context) : View(context), SensorEventListener {
     @Volatile private var needRecenter = true
     private var yaw0 = 0f
 
-     override fun onAttachedToWindow() {
-     super.onAttachedToWindow()
-     isFocusable = true
-     isFocusableInTouchMode = true
-     requestFocus()
-     val s = sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
-     ?: sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-     if (s != null) sm.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
-     }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        isFocusable = true
+        isFocusableInTouchMode = true
+        requestFocus()
+        val s = sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+            ?: sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        if (s != null) sm.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
+    }
 
     override fun onDetachedFromWindow() {
         sm.unregisterListener(this)
@@ -415,7 +437,8 @@ class GameView(context: Context) : View(context), SensorEventListener {
         lastHandsT = now
         for (i in 0..1) {
             if (i >= hs.size) { sOn[i] = false; continue }
-            val p = if (!swordHeld) { sOn[i] = false; continue }
+            val p = hs[i].p
+            if (!swordHeld) { sOn[i] = false; continue }
             var dx = p[27] - p[0]
             var dy = p[28] - p[1]
             var dz = p[29] - p[2]
@@ -693,7 +716,7 @@ class GameView(context: Context) : View(context), SensorEventListener {
         val r = headMatrix()
         val hs = tips
         if (mode == 1) updateSwords(hs)
-        if (!settingsOpen) update(dt, r)
+        if (!settingsOpen && !menuOpen) update(dt, r)
 
         for (i in 0 until STAR_N) {
             worldToView(r, starW[i * 3], starW[i * 3 + 1], starW[i * 3 + 2], tmp)
@@ -820,7 +843,9 @@ class GameView(context: Context) : View(context), SensorEventListener {
         paint.textSize = h * 0.045f
         c.drawText("Lives $lives", pt[0], pt[1] + h * 0.07f, paint)
 
-        if (settingsOpen) {
+        if (menuOpen) {
+            drawMenu(c, w, h, hz)
+        } else if (settingsOpen) {
             drawSettings(c, w, h, hz)
         } else if (lives <= 0) {
             proj(0f, 0f, hz)
@@ -828,14 +853,56 @@ class GameView(context: Context) : View(context), SensorEventListener {
             paint.textSize = h * 0.09f
             c.drawText("Game over", pt[0], pt[1], paint)
             paint.textSize = h * 0.05f
-            c.drawText("Score $score - tap to restart", pt[0], pt[1] + h * 0.09f, paint)
+            c.drawText("Score $score - press a button to restart", pt[0], pt[1] + h * 0.09f, paint)
+            paint.textSize = h * 0.035f
+            c.drawText("Hold a button for settings / main menu", pt[0], pt[1] + h * 0.15f, paint)
         } else if (tips.isEmpty() && score == 0) {
             proj(0f, -0.25f, hz)
             paint.textSize = h * 0.05f
             c.drawText("Raise a hand in front of the camera", pt[0], pt[1], paint)
             paint.textSize = h * 0.035f
-            c.drawText("Hold the screen for settings", pt[0], pt[1] + h * 0.06f, paint)
+            c.drawText("Hold a button for settings", pt[0], pt[1] + h * 0.06f, paint)
         }
+
+        if (mode == 1 && !swordHeld && !settingsOpen && !menuOpen && lives > 0) {
+            proj(0f, -0.34f, hz)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.rgb(255, 220, 80)
+            paint.textAlign = Paint.Align.CENTER
+            paint.textSize = h * 0.04f
+            c.drawText("Press a button (or tap) to grab the sword", pt[0], pt[1], paint)
+        }
+    }
+
+    private fun drawMenu(c: Canvas, w: Float, h: Float, hz: Float) {
+        proj(0f, 0f, hz)
+        val hx = pt[0]
+        val hy = pt[1]
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(205, 8, 10, 30)
+        c.drawRect(hx - w * 0.36f, hy - h * 0.32f, hx + w * 0.36f, hy + h * 0.32f, paint)
+
+        paint.textAlign = Paint.Align.CENTER
+        paint.color = Color.rgb(110, 200, 255)
+        paint.textSize = h * 0.075f
+        c.drawText("HANDPOP VR", hx, hy - h * 0.20f, paint)
+
+        val names = arrayOf("Play: Orb Pop", "Play: Sword Training", "Settings")
+        paint.textSize = h * 0.05f
+        for (i in 0..2) {
+            val y = hy - h * 0.04f + i * h * 0.09f
+            if (i == menuSel) {
+                paint.color = Color.rgb(255, 220, 80)
+                c.drawText("> " + names[i] + " <", hx, y, paint)
+            } else {
+                paint.color = Color.WHITE
+                c.drawText(names[i], hx, y, paint)
+            }
+        }
+
+        paint.textSize = h * 0.03f
+        paint.color = Color.rgb(170, 180, 210)
+        c.drawText("hold a button = next    press = select", hx, hy + h * 0.28f, paint)
     }
 
     private fun drawSettings(c: Canvas, w: Float, h: Float, hz: Float) {
@@ -852,11 +919,11 @@ class GameView(context: Context) : View(context), SensorEventListener {
         c.drawText("SETTINGS", hx, hy - h * 0.34f, paint)
         paint.textSize = h * 0.03f
         paint.color = Color.rgb(170, 180, 210)
-        c.drawText("hold = next item   tap = change", hx, hy - h * 0.29f, paint)
+        c.drawText("hold = next item   press = change", hx, hy - h * 0.29f, paint)
 
         paint.textSize = h * 0.042f
         for (i in 0 until MENU_N) {
-            val y = hy - h * 0.21f + i * h * 0.055f
+            val y = hy - h * 0.21f + i * h * 0.05f
             if (i == sel) {
                 paint.color = Color.rgb(255, 220, 80)
                 c.drawText("> " + settingLine(i) + " <", hx, y, paint)
@@ -867,11 +934,15 @@ class GameView(context: Context) : View(context), SensorEventListener {
         }
     }
 
-    // ---------- touch: tap = change/restart, hold = open menu / next item ----------
+    // ---------- buttons and touch ----------
+    // quick press = select / change / grab-drop sword / restart
+    // hold ~1 second = next item in whichever menu is open, or open settings in-game
     private var longFired = false
     private val longPressRun = Runnable {
         longFired = true
-        if (!settingsOpen) {
+        if (menuOpen) {
+            menuSel = (menuSel + 1) % 3
+        } else if (!settingsOpen) {
             settingsOpen = true
             sel = 0
         } else {
@@ -879,29 +950,57 @@ class GameView(context: Context) : View(context), SensorEventListener {
         }
     }
 
-        override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        val isButton = KeyEvent.isGamepadButton(keyCode) ||
+    private fun tapAction() {
+        if (menuOpen) {
+            when (menuSel) {
+                0 -> { mode = 0; save(); swordHeld = false; resetGame(); menuOpen = false }
+                1 -> { mode = 1; save(); swordHeld = false; resetGame(); menuOpen = false }
+                else -> { menuOpen = false; settingsOpen = true; fromMenu = true; sel = 0 }
+            }
+        } else if (settingsOpen) {
+            activate(sel)
+        } else if (lives <= 0) {
+            resetGame()
+        } else if (mode == 1) {
+            swordHeld = !swordHeld
+        }
+    }
+
+    private fun isPadButton(keyCode: Int): Boolean =
+        KeyEvent.isGamepadButton(keyCode) ||
             keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
-        if (isButton && event.repeatCount == 0) {
-            if (lives <= 0) resetGame()
-            else if (!settingsOpen && mode == 1) swordHeld = !swordHeld
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (isPadButton(keyCode)) {
+            if (event.repeatCount == 0) {
+                longFired = false
+                removeCallbacks(longPressRun)
+                postDelayed(longPressRun, 650)
+            }
             return true
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (isPadButton(keyCode)) {
+            removeCallbacks(longPressRun)
+            if (!longFired) tapAction()
+            return true
         }
-      override fun onTouchEvent(event: MotionEvent): Boolean {
+        return super.onKeyUp(keyCode, event)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 longFired = false
+                removeCallbacks(longPressRun)
                 postDelayed(longPressRun, 650)
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPressRun)
-                if (!longFired) {
-                }
-                 if (settingsOpen) activate(sel)
-                 else if (lives <= 0) resetGame()
-                 else if (mode == 1) swordHeld = !swordHeld
+                if (!longFired) tapAction()
             }
             MotionEvent.ACTION_CANCEL -> removeCallbacks(longPressRun)
         }
